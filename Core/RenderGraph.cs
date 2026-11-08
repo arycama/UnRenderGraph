@@ -83,7 +83,7 @@ public class RenderGraph : IDisposable
 		return ref handle.isPersistent ? ref persistentResourceInfo[handle] : ref resourceInfo[handle];
 	}
 
-	public void ReleasePersistentResource(ResourceHandle handle)
+	public void ReleasePersistentResource(ResourceHandle handle, int passIndex = 0)
 	{
 		ref var resourceInfo = ref persistentResourceInfo[handle];
 		resourceInfo.isPersistent = false;

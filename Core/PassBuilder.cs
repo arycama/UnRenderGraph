@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.Rendering;
 
 public class PassBuilder : IDisposable
@@ -83,6 +84,8 @@ public class PassBuilder : IDisposable
 
 	public void AddResource(ResourceHandle resource, int propertyId) => Resources.Add(new(resource.index, resource.type, propertyId, resource.isPersistent));
 
+	public void AddResource(string propertyName, ResourceHandle resource) => AddResource(resource, Shader.PropertyToID(propertyName));
+
 	public void AddResources(Span<ResourceHandle> resources)
 	{
 		foreach (var resource in resources)
@@ -99,6 +102,7 @@ public class PassBuilder : IDisposable
 
 	public void AddUavOutput(ResourceHandle output) => UavOutputs.Add(output);
 	public void AddUavOutput(ResourceHandle output, int propertyId) => UavOutputs.Add(new(output.index, output.type, propertyId, output.isPersistent));
+	public void AddUavOutput(string propertyId, ResourceHandle output) => AddUavOutput(output, Shader.PropertyToID(propertyId));
 
 	public void AddUavOutputs(ReadOnlySpan<ResourceHandle> outputs)
 	{
