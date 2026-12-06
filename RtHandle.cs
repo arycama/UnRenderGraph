@@ -15,30 +15,15 @@ public readonly struct RtHandle : IEquatable<RtHandle>
 		this.isPersistent = isPersistent;
 	}
 
-	public override bool Equals(object obj)
-	{
-		return obj is RtHandle handle && Equals(handle);
-	}
+	public override bool Equals(object obj) => obj is RtHandle handle && Equals(handle);
 
-	public bool Equals(RtHandle other)
-	{
-		return index == other.index;
-	}
+	public readonly bool Equals(RtHandle other) => index == other.index && other.isPersistent == isPersistent;
 
-	public override int GetHashCode()
-	{
-		return HashCode.Combine(index);
-	}
+	public override int GetHashCode() => HashCode.Combine(index, isPersistent);
 
-	public static bool operator ==(RtHandle left, RtHandle right)
-	{
-		return left.Equals(right);
-	}
+	public static bool operator ==(RtHandle left, RtHandle right) => left.Equals(right);
 
-	public static bool operator !=(RtHandle left, RtHandle right)
-	{
-		return !(left == right);
-	}
+	public static bool operator !=(RtHandle left, RtHandle right) => !(left == right);
 
 	public static implicit operator int(RtHandle handle) => handle.index;
 

@@ -17,31 +17,15 @@ public readonly struct ResourceHandle : IEquatable<ResourceHandle>
 		this.isPersistent = isPersistent;
 	}
 
-	public override bool Equals(object obj)
-	{
-		return obj is ResourceHandle handle && Equals(handle);
-	}
+	public override bool Equals(object obj) => obj is ResourceHandle handle && Equals(handle);
 
-	public bool Equals(ResourceHandle other)
-	{
-		return index == other.index &&
-			   type == other.type;
-	}
+	public readonly bool Equals(ResourceHandle other) => index == other.index && type == other.type && isPersistent == other.isPersistent;
 
-	public override int GetHashCode()
-	{
-		return HashCode.Combine(index, type);
-	}
+	public override int GetHashCode() => HashCode.Combine(index, type, isPersistent);
 
-	public static bool operator ==(ResourceHandle left, ResourceHandle right)
-	{
-		return left.Equals(right);
-	}
+	public static bool operator ==(ResourceHandle left, ResourceHandle right) => left.Equals(right);
 
-	public static bool operator !=(ResourceHandle left, ResourceHandle right)
-	{
-		return !(left == right);
-	}
+	public static bool operator !=(ResourceHandle left, ResourceHandle right) => !(left == right);
 
 	public static implicit operator int(ResourceHandle handle) => handle.index;
 }
