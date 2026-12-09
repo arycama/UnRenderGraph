@@ -22,8 +22,9 @@ public class RenderGraph : IDisposable
 	private readonly ResizableArray<ResourceInfo> resourceInfo = new();
 	private readonly FreeList<ResourceInfo> persistentResourceInfo = new();
 	private readonly List<int> persistentResourcesToFree = new();
-	private readonly List<int> persistentDescriptorsToFree = new();
+	private readonly List<ResourceInfo> persistentDescriptorsToFree = new();
 	private readonly List<BufferDescriptor> bufferDescriptors = new();
+	private readonly FreeList<BufferDescriptor> persistentBufferDescriptors = new();
 	private readonly BufferSystem bufferSystem = new();
 	private readonly RenderTargetSystem renderTargetSystem = new();
 	private readonly List<RtDescriptor> renderTargetDescriptors = new();
@@ -72,8 +73,17 @@ public class RenderGraph : IDisposable
 
 	public BufferHandle GetBuffer(BufferDescriptor descriptor, int propertyId, bool isPersistent = false)
 	{
-		var descriptorIndex = bufferDescriptors.Count;
-		bufferDescriptors.Add(descriptor);
+		int descriptorIndex;
+		if (isPersistent)
+		{
+			descriptorIndex = persistentBufferDescriptors.Add(descriptor);
+		}
+		else
+		{
+			descriptorIndex = bufferDescriptors.Count;
+			bufferDescriptors.Add(descriptor);
+		}
+
 		var resourceIndex = AddResource(descriptorIndex, ResourceHandleType.Buffer, isPersistent);
 		return new(resourceIndex, propertyId, isPersistent);
 	}
@@ -88,7 +98,7 @@ public class RenderGraph : IDisposable
 		ref var resourceInfo = ref persistentResourceInfo[handle];
 		resourceInfo.isPersistent = false;
 		persistentResourcesToFree.Add(handle.index);
-		persistentDescriptorsToFree.Add(resourceInfo.descriptorIndex);
+		persistentDescriptorsToFree.Add(resourceInfo);
 	}
 
 	public RenderTargetIdentifier GetTextureResource(RtHandle handle)
@@ -319,7 +329,7 @@ public class RenderGraph : IDisposable
 			if (target.lastReadIndex == -1)
 				continue;
 
-			var descriptor = bufferDescriptors[target.descriptorIndex];
+			var descriptor = handle.isPersistent ? persistentBufferDescriptors[target.descriptorIndex] : bufferDescriptors[target.descriptorIndex];
 			target.resourceIndex = bufferSystem.AllocateBuffer(descriptor);
 
 			var data = constantBufferData.AsSpan(range);
@@ -485,6 +495,40 @@ public class RenderGraph : IDisposable
 			else if (renderPass.IsNewSubPass)
 				command.NextSubPass();
 
+			// UAV resources are handled seperately so we need to write them here. This is done before read-only resources incase some UAVs have been added as read and write in the same pass
+			foreach (var handle in handles[renderPass.UavResourceRange])
+			{
+				ref var target = ref GetResource(handle);
+
+				// If this is the first time it is written, we need to allocate a texture
+				if (target.resourceIndex == -1)
+				{
+					if (handle.type == ResourceHandleType.RenderTarget)
+					{
+						var descriptor = handle.isPersistent ? persistentRenderTargetDescriptors[target.descriptorIndex] : renderTargetDescriptors[target.descriptorIndex];
+						AllocateTexture(handle, descriptor.viewHandle, descriptor, true, 1);
+					}
+
+					if (handle.type == ResourceHandleType.Buffer)
+					{
+						var descriptor = handle.isPersistent ? persistentBufferDescriptors[target.descriptorIndex] : bufferDescriptors[target.descriptorIndex];
+						target.resourceIndex = bufferSystem.AllocateBuffer(descriptor);
+					}
+				}
+
+				if (handle.type == ResourceHandleType.RenderTarget)
+				{
+					var resource = renderTargetSystem.GetTexture(target.resourceIndex, target.isExternal);
+					command.SetGlobalTexture(handle.propertyId, resource);
+				}
+
+				if (handle.type == ResourceHandleType.Buffer)
+				{
+					var resource = bufferSystem.GetBuffer(target.resourceIndex);
+					command.SetGlobalBuffer(handle.propertyId, resource);
+				}
+			}
+
 			// Set resources. Note this needs to happen after allocation, since we free any resources after this, and we don't want to accidentally free a resource that is being read
 			foreach (var handle in handles[renderPass.ResourceRange])
 			{
@@ -525,40 +569,6 @@ public class RenderGraph : IDisposable
 
 					if (handle.type == ResourceHandleType.Buffer)
 						bufferSystem.ReleaseResource(target.resourceIndex);
-				}
-			}
-
-			// UAV resources are handled seperately so we need to write them here
-			foreach (var handle in handles[renderPass.UavResourceRange])
-			{
-				ref var target = ref GetResource(handle);
-
-				// If this is the first time it is written, we need to allocate a texture
-				if (target.resourceIndex == -1)
-				{
-					if (handle.type == ResourceHandleType.RenderTarget)
-					{
-						var descriptor = handle.isPersistent ? persistentRenderTargetDescriptors[target.descriptorIndex] : renderTargetDescriptors[target.descriptorIndex];
-						AllocateTexture(handle, descriptor.viewHandle, descriptor, true, 1);
-					}
-
-					if (handle.type == ResourceHandleType.Buffer)
-					{
-						var descriptor = bufferDescriptors[target.descriptorIndex];
-						target.resourceIndex = bufferSystem.AllocateBuffer(descriptor);
-					}
-				}
-
-				if (handle.type == ResourceHandleType.RenderTarget)
-				{
-					var resource = renderTargetSystem.GetTexture(target.resourceIndex, target.isExternal);
-					command.SetGlobalTexture(handle.propertyId, resource);
-				}
-
-				if (handle.type == ResourceHandleType.Buffer)
-				{
-					var resource = bufferSystem.GetBuffer(target.resourceIndex);
-					command.SetGlobalBuffer(handle.propertyId, resource);
 				}
 			}
 
@@ -616,7 +626,14 @@ public class RenderGraph : IDisposable
 		persistentResourcesToFree.Clear();
 
 		foreach (var index in persistentDescriptorsToFree)
-			persistentRenderTargetDescriptors.Free(index);
+		{
+			if (index.type == ResourceHandleType.RenderTarget)
+				persistentRenderTargetDescriptors.Free(index.descriptorIndex);
+
+			if (index.type == ResourceHandleType.Buffer)
+				persistentBufferDescriptors.Free(index.descriptorIndex);
+		}
+
 		persistentDescriptorsToFree.Clear();
 	}
 }
