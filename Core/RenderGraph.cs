@@ -187,6 +187,7 @@ public class RenderGraph : IDisposable
 		renderPass.IsNewSubPass = isNewSubPass;
 		renderPass.ViewHandle = builder.ViewHandle;
 		renderPass.Name = builder.Name;
+		renderPass.Group = builder.Group;
 		renderPass.NativePassIndex = nativePassIndex;
 		renderPass.Keywords = new(builder.Keywords);
 
@@ -477,6 +478,13 @@ public class RenderGraph : IDisposable
 		for (var i = 0; i < renderPasses.Count; i++)
 		{
 			var renderPass = renderPasses[i];
+
+			var hasGroup = !string.IsNullOrEmpty(renderPass.Group);
+			if (hasGroup)
+				command.BeginSample(renderPass.Group);
+
+			command.BeginSample(renderPass.Name);
+
 			if (renderPass.NativePassIndex != currentNativePass)
 			{
 				// End current pass if needed
@@ -575,9 +583,7 @@ public class RenderGraph : IDisposable
 			foreach (var keyword in renderPass.Keywords)
 				command.EnableKeyword(keyword);
 
-			command.BeginSample(renderPass.Name);
 			renderPass.Execute(command);
-			command.EndSample(renderPass.Name);
 
 			foreach (var keyword in renderPass.Keywords)
 				command.DisableKeyword(keyword);
@@ -596,6 +602,11 @@ public class RenderGraph : IDisposable
 				if (handle.type == ResourceHandleType.Buffer)
 					bufferSystem.ReleaseResource(target.resourceIndex);
 			}
+
+			command.EndSample(renderPass.Name);
+
+			if (hasGroup)
+				command.EndSample(renderPass.Group);
 		}
 
 		if (currentNativePass != -1)

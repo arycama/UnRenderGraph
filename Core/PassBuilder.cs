@@ -8,6 +8,7 @@ public class PassBuilder : IDisposable
 	public RenderGraph RenderGraph { get; }
 
 	public string Name { get; set; }
+	public string Group { get; set; }
 	public int Index { get; set; } = -1;
 	public ViewHandle ViewHandle { get; set; } = new(-1);
 	public IRenderPass RenderPass { get; private set; }
@@ -143,6 +144,7 @@ public class PassBuilder : IDisposable
 	{
 		RenderGraph.SetRenderPass(this);
 		Name = default;
+		Group = default;
 		ViewHandle = new(-1);
 		Index = -1;
 		DepthSlice = -1;

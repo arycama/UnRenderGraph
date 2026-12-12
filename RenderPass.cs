@@ -16,6 +16,7 @@ public class RenderPass<T> : IRenderPass
 	}
 
 	public string Name { get; set; }
+	public string Group { get; set; }
 	public Range ResourceRange { get; set; }
 	public Range UavResourceRange { get; set; }
 	public ViewHandle ViewHandle { get; set; }
