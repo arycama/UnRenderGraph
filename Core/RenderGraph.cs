@@ -36,6 +36,7 @@ public class RenderGraph : IDisposable
 	private readonly List<(BufferHandle handle, Range range)> constantBufferRanges = new();
 
 	public int FrameIndex { get; private set; }
+	public bool IsDisposing { get; private set; }
 
 	public RenderGraph()
 	{
@@ -45,6 +46,7 @@ public class RenderGraph : IDisposable
 
 	public void Dispose()
 	{
+		AsyncGPUReadback.WaitAllRequests();
 		bufferSystem.Dispose();
 		renderTargetSystem.Dispose();
 	}
